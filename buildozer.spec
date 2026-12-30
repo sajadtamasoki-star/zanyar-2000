@@ -1,5 +1,5 @@
 
-[app]
+[app]android.sdk_path = /usr/local/lib/android/sdk
 
 title = ZANYAR 2000
 
