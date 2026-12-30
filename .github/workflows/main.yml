@@ -1,4 +1,3 @@
-
 name: Build ZANYAR 2000 APK
 
 on:
@@ -47,14 +46,42 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
 
-      - name: Install Android SDK
+      - name: Install Android SDK command line tools
         uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Verify AIDL
+      - name: Install Android SDK packages
         run: |
-          test -x "$ANDROID_SDK_ROOT/build-tools/35.0.0/aidl"
+          SDK="$ANDROID_SDK_ROOT"
+
+          SDKMANAGER=$(find "$SDK/cmdline-tools" \
+            -type f -name sdkmanager | head -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses || true
+
+          "$SDKMANAGER" --sdk_root="$SDK" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+          mkdir -p "$SDK/tools/bin"
+          ln -sf "$SDKMANAGER" "$SDK/tools/bin/sdkmanager"
+
+      - name: Verify Android SDK and AIDL
+        run: |
+          SDK="$ANDROID_SDK_ROOT"
+
+          echo "Checking SDK..."
+          test -x "$SDK/tools/bin/sdkmanager"
+
+          echo "Checking AIDL..."
+          test -x "$SDK/build-tools/35.0.0/aidl"
+
+          echo "Android SDK installed successfully"
           echo "AIDL installed successfully"
 
       - name: Install Buildozer
