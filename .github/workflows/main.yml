@@ -40,6 +40,23 @@ jobs:
             cmake libffi-dev libssl-dev \
             automake autopoint gettext
 
+      - name: Set Android SDK path
+        run: |
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Verify AIDL
+        run: |
+          test -x "$ANDROID_SDK_ROOT/build-tools/35.0.0/aidl"
+          echo "AIDL installed successfully"
+
       - name: Install Buildozer
         run: |
           python -m pip install --upgrade pip setuptools wheel
