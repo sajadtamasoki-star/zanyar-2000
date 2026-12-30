@@ -1,3 +1,4 @@
+
 name: Build ZANYAR 2000 APK
 
 on:
@@ -33,14 +34,21 @@ jobs:
             build-essential \
             autoconf automake libtool \
             pkg-config zlib1g-dev \
-            libffi-dev libssl-dev \
-            libltdl-dev
+            libffi-dev libssl-dev libltdl-dev
 
-      - name: Install Android SDK tools
+      - name: Install Android SDK packages
         run: |
-          mkdir -p "$HOME/android-sdk"
+          echo "Android SDK: $ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Configure Buildozer SDK path
+        run: |
+          sed -i "/^source.dir =/a android.sdk_path = $ANDROID_HOME" buildozer.spec
+          grep "android.sdk_path" buildozer.spec
 
       - name: Install Buildozer
         run: |
