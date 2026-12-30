@@ -1,5 +1,4 @@
 
-
 name: Build ZANYAR 2000 APK
 
 on:
@@ -10,160 +9,22 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    name: Build Android APK
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - name: Build with Buildozer
+        id: buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip \
-            build-essential \
-            autoconf automake libtool \
-            pkg-config zlib1g-dev \
-            libffi-dev libssl-dev libltdl-dev
-
-      - name: Prepare shared Android SDK path
-        run: |
-          SDK="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK"
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: ''
-
-      -       - name: Install required Android packages
-        run: |
-          SDKMANAGER=$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)
-          test -n "$SDKMANAGER"
-
-          CMDLINE_BIN="$(dirname "$SDKMANAGER")"
-          CMDLINE_VERSION_DIR="$(dirname "$CMDLINE_BIN")"
-
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-          ln -sfn "$CMDLINE_VERSION_DIR" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-
-          mkdir -p "$ANDROID_SDK_ROOT/tools/bin"
-          ln -sfn "$SDKMANAGER" "$ANDROID_SDK_ROOT/tools/bin/sdkmanager"
-
-          test -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager"
-          test -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses || true
-
-          "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-          test -x "$ANDROID_SDK_ROOT/build-tools/35.0.0/aidl"
-
-      - name: Install Buildozer
-        run: |
-          python -m pip install --upgrade pip setuptools wheel
-          pip install buildozer cython==0.29.36
-
-      - name: Configure Buildozer
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import os
-          import re
-
-          p = Path("buildozer.spec")
-          s = p.read_text()
-
-          s = re.sub(r'(?m)^android\.sdk_path\s*=.*\n?', '', s)
-          s = re.sub(r'(?m)^android\.skip_update\s*=.*\n?', '', s)
-
-          s = s.replace(
-              "[app]\n",
-              "[app]\nandroid.sdk_path = "
-              + os.environ["ANDROID_SDK_ROOT"] + "\n",
-              1
-          )
-
-          p.write_text(s)
-          PY
-
-      - name: Make Buildozer detect installed tools
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from packaging.version import parse
-          import buildozer.targets.android as android
-
-          def local_build_tools(self):
-              root = Path(self.android_sdk_dir) / "build-tools"
-              versions = []
-              if root.exists():
-                  for item in root.iterdir():
-                      if item.is_dir():
-                          try:
-                              versions.append(parse(item.name))
-                          except Exception:
-                              pass
-              return versions
-
-          android.TargetAndroid._android_list_build_tools_versions = local_build_tools
-          source = Path(android.__file__)
-          text = source.read_text()
-
-          marker = "def _android_list_build_tools_versions"
-          start = text.find(marker)
-          if start < 0:
-              raise SystemExit("Buildozer method not found")
-
-          next_method = text.find("\n    def ", start + len(marker))
-          if next_method < 0:
-              raise SystemExit("Could not locate next method")
-
-          replacement = (
-              "def _android_list_build_tools_versions(self):\n"
-              "        from pathlib import Path\n"
-              "        from packaging.version import parse\n"
-              "        root = Path(self.android_sdk_dir) / 'build-tools'\n"
-              "        versions = []\n"
-              "        if root.exists():\n"
-              "            for item in root.iterdir():\n"
-              "                if item.is_dir():\n"
-              "                    try:\n"
-              "                        versions.append(parse(item.name))\n"
-              "                    except Exception:\n"
-              "                        pass\n"
-              "        return versions\n"
-          )
-
-          source.write_text(
-              text[:start] + replacement + text[next_method:]
-          )
-          print("Buildozer SDK detection configured.")
-          PY
-
-      - name: Build APK
-        run: |
-          buildozer android debug
+          buildozer_version: stable
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ZANYAR-2000-APK
-          path: bin/*.apk
+          path: ${{ steps.buildozer.outputs.filename }}
           if-no-files-found: error
