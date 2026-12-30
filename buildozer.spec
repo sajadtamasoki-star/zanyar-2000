@@ -1,6 +1,7 @@
 
 [app]
 android.sdk_path = /usr/local/lib/android/sdk
+p4a.branch = develop
 
 title = ZANYAR 2000
 
