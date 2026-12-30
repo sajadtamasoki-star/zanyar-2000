@@ -36,24 +36,49 @@ jobs:
             pkg-config zlib1g-dev \
             libffi-dev libssl-dev libltdl-dev
 
-      - name: Install Android SDK packages
-        run: |
-          echo "Android SDK: $ANDROID_HOME"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
 
-      - name: Configure Buildozer SDK path
+      - name: Create legacy SDK manager path
         run: |
-          sed -i "/^source.dir =/a android.sdk_path = $ANDROID_HOME" buildozer.spec
-          grep "android.sdk_path" buildozer.spec
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          test -n "$SDKMANAGER"
+          mkdir -p "$ANDROID_HOME/tools/bin"
+          ln -sf "$SDKMANAGER" "$ANDROID_HOME/tools/bin/sdkmanager"
+          echo "SDK manager: $SDKMANAGER"
+          ls -l "$ANDROID_HOME/tools/bin/sdkmanager"
 
       - name: Install Buildozer
         run: |
           python -m pip install --upgrade pip setuptools wheel
           pip install buildozer cython==0.29.36
+
+      - name: Ignore preview Android Build Tools
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import buildozer.targets.android as android
+
+          p = Path(android.__file__)
+          source = p.read_text()
+
+          old = "build_tools_versions.append(parse(version))"
+          new = """parsed_version = parse(version)
+                  if not parsed_version.is_prerelease:
+                      build_tools_versions.append(parsed_version)"""
+
+          if old not in source:
+              raise SystemExit("Buildozer source pattern not found")
+
+          p.write_text(source.replace(old, new, 1))
+          print("Preview Build Tools filter installed")
+          PY
+
+      - name: Configure SDK path
+        run: |
+          sed -i "/^source.dir =/a android.sdk_path = $ANDROID_HOME" buildozer.spec
+          sed -i "s/^android.skip_update = True/android.skip_update = False/" buildozer.spec
+          grep -E "android.sdk_path|android.skip_update" buildozer.spec
 
       - name: Build APK
         run: |
