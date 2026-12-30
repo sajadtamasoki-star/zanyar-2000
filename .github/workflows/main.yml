@@ -47,7 +47,21 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
+      - name: Fix sdkmanager path
+        run: |
+          SDK="$ANDROID_HOME"
+          SDKMANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | head -n 1)
 
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found"
+            exit 1
+          fi
+
+          mkdir -p "$SDK/tools/bin"
+          ln -sf "$SDKMANAGER" "$SDK/tools/bin/sdkmanager"
+          chmod +x "$SDK/tools/bin/sdkmanager"
+
+          echo "sdkmanager path fixed"
       - name: Install Android packages
         run: |
           sdkmanager --install \
