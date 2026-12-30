@@ -24,7 +24,7 @@ android.api = 35
 
 android.build_tools_version = 35.0.0
 android.skip_update = False
-android.minapi = 23
+android.minapi = 24
 
 android.archs = arm64-v8a
 
